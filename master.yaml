@@ -1,0 +1,120 @@
+---
+- name: qBittorrent Docker installation
+  hosts: all
+  remote_user: ubuntu
+  become: yes
+  become_method: sudo
+  gather_facts: yes
+  vars:
+    ansible_python_interpreter: /usr/bin/python3
+    ansible_ssh_common_args: '-o StrictHostKeyChecking=no -o UserKnownHostsFile=/dev/null'
+    # Docker configuration
+    docker_edition: 'ce'
+    docker_packages:
+      - "docker-{{ docker_edition }}"
+      - "docker-{{ docker_edition }}-cli"
+      - "docker-{{ docker_edition }}-rootless-extras"
+    docker_packages_state: present
+    docker_service_manage: true
+    docker_service_state: started
+    docker_service_enabled: true
+    docker_install_compose_plugin: true
+    docker_users:
+      - ubuntu
+    # qBittorrent configuration
+    qbittorrent_config_dir: /home/ubuntu/qbittorrent/config
+    qbittorrent_downloads_dir: /home/ubuntu/qbittorrent/downloads
+    qbittorrent_webui_port: 8080
+    puid: 1000
+    pgid: 1000
+    timezone: "America/New_York"
+
+  tasks:
+    - name: Update apt cache
+      apt:
+        update_cache: yes
+        cache_valid_time: 3600
+
+    - name: Install required packages
+      apt:
+        name:
+          - apt-transport-https
+          - ca-certificates
+          - curl
+          - gnupg
+          - lsb-release
+          - python3-pip
+        state: present
+
+    - name: Add Docker GPG key
+      apt_key:
+        url: https://download.docker.com/linux/ubuntu/gpg
+        state: present
+
+    - name: Add Docker repository
+      apt_repository:
+        repo: "deb [arch=amd64] https://download.docker.com/linux/ubuntu {{ ansible_distribution_release }} stable"
+        state: present
+        filename: docker
+
+    - name: Install Docker packages
+      apt:
+        name: "{{ docker_packages }}"
+        state: "{{ docker_packages_state }}"
+        update_cache: yes
+
+    - name: Ensure Docker service is started and enabled
+      service:
+        name: docker
+        state: "{{ docker_service_state }}"
+        enabled: "{{ docker_service_enabled }}"
+
+    - name: Add ubuntu user to docker group
+      user:
+        name: ubuntu
+        groups: docker
+        append: yes
+
+    - name: Install Docker Python library
+      pip:
+        name:
+          - docker
+          - docker-compose
+        state: present
+
+    - name: Create qBittorrent config directory
+      file:
+        path: "{{ qbittorrent_config_dir }}"
+        state: directory
+        owner: ubuntu
+        group: ubuntu
+        mode: '0755'
+
+    - name: Create qBittorrent downloads directory
+      file:
+        path: "{{ qbittorrent_downloads_dir }}"
+        state: directory
+        owner: ubuntu
+        group: ubuntu
+        mode: '0755'
+
+    - name: Run qBittorrent Docker container
+      community.docker.docker_container:
+        name: qbittorrent
+        image: linuxserver/qbittorrent:latest
+        state: started
+        restart_policy: unless-stopped
+        ports:
+          - "{{ qbittorrent_webui_port }}:8080"
+          - "6881:6881"
+          - "6881:6881/udp"
+        env:
+          PUID: "{{ puid | string }}"
+          PGID: "{{ pgid | string }}"
+          TZ: "{{ timezone }}"
+          WEBUI_PORT: "8080"
+        volumes:
+          - "{{ qbittorrent_config_dir }}:/config"
+          - "{{ qbittorrent_downloads_dir }}:/downloads"
+        pull: yes
+
