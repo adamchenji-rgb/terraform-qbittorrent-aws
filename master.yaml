@@ -28,6 +28,17 @@
     puid: 1000
     pgid: 1000
     timezone: "America/New_York"
+    qbittorrent_search_plugins:
+      - https://raw.githubusercontent.com/BurningMop/qBittorrent-Search-Plugins/refs/heads/main/bitsearch.py
+      - https://raw.githubusercontent.com/LightDestory/qBittorrent-Search-Plugins/master/src/engines/thepiratebay.py
+      - https://raw.githubusercontent.com/elazar/qbittorrent-search-plugins/refs/heads/add-cloudtorrents-plugin/nova3/engines/cloudtorrents.py
+
+  handlers:
+    - name: restart qbittorrent
+      community.docker.docker_container:
+        name: qbittorrent
+        state: started
+        restart: yes
 
   tasks:
     - name: Update apt cache
@@ -97,6 +108,24 @@
         owner: ubuntu
         group: ubuntu
         mode: '0755'
+
+    - name: Ensure qBittorrent search plugins directory exists
+      file:
+        path: "{{ qbittorrent_config_dir }}/qBittorrent/nova3/engines"
+        state: directory
+        owner: ubuntu
+        group: ubuntu
+        mode: '0755'
+
+    - name: Download qBittorrent search plugins
+      get_url:
+        url: "{{ item }}"
+        dest: "{{ qbittorrent_config_dir }}/qBittorrent/nova3/engines/"
+        owner: ubuntu
+        group: ubuntu
+        mode: '0644'
+      loop: "{{ qbittorrent_search_plugins }}"
+      notify: restart qbittorrent
 
     - name: Run qBittorrent Docker container
       community.docker.docker_container:

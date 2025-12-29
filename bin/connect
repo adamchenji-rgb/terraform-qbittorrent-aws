@@ -1,0 +1,14 @@
+#!/bin/bash
+set -e
+
+# Get connection details from Terraform output
+KEY_FILE=$(terraform output -raw private_key_file)
+IP=$(terraform output -raw ec2_instance_ip)
+
+if [ -z "$IP" ] || [ -z "$KEY_FILE" ]; then
+    echo "Error: Could not retrieve connection details from Terraform."
+    exit 1
+fi
+
+echo "Connecting to ubuntu@$IP..."
+ssh -i "$KEY_FILE" "ubuntu@$IP" "$@"

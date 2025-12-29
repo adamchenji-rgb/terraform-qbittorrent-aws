@@ -1,0 +1,23 @@
+#!/bin/bash
+set -e
+
+# Get connection details from Terraform output
+KEY_FILE=$(terraform output -raw private_key_file)
+IP=$(terraform output -raw ec2_instance_ip)
+REMOTE_DIR="/home/ubuntu/qbittorrent/downloads/"
+# Use the first argument as the local directory, or default to "/Volumes/Backup Plus/Movies"
+# Usage: ./sync_downloads [DESTINATION_DIR]
+LOCAL_DIR="${1:-/Volumes/Backup Plus/Movies}"
+
+if [ -z "$IP" ] || [ -z "$KEY_FILE" ]; then
+    echo "Error: Could not retrieve connection details from Terraform."
+    exit 1
+fi
+
+mkdir -p "$LOCAL_DIR"
+
+echo "Syncing from $IP:$REMOTE_DIR to $LOCAL_DIR..."
+# -a: archive mode, -v: verbose, -z: compress, -P: partial/progress, -e: specify ssh key
+# --ignore-existing: skip files that already exist on receiver
+# --exclude: skip incomplete files (qBittorrent temporary files)
+rsync -avzP --ignore-existing --exclude '*.!qB' --exclude '*.part' -e "ssh -i \"$KEY_FILE\"" "ubuntu@$IP:$REMOTE_DIR" "$LOCAL_DIR"

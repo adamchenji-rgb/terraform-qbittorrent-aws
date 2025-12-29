@@ -1,0 +1,15 @@
+#!/bin/bash
+set -e
+
+# Get connection details from Terraform output
+KEY_FILE=$(terraform output -raw private_key_file)
+IP=$(terraform output -raw ec2_instance_ip)
+
+if [ -z "$IP" ] || [ -z "$KEY_FILE" ]; then
+    echo "Error: Could not retrieve connection details from Terraform."
+    exit 1
+fi
+
+echo "Forwarding port 8080 from $IP..."
+echo "Access qBittorrent at http://localhost:8080"
+ssh -N -L 8080:127.0.0.1:8080 -i "$KEY_FILE" "ubuntu@$IP"
