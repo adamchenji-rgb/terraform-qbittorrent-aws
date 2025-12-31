@@ -7,7 +7,7 @@ IP=$(terraform output -raw ec2_instance_ip)
 REMOTE_DIR="/home/ubuntu/qbittorrent/downloads/"
 # Use the first argument as the local directory, or default to "/Volumes/Backup Plus/Movies"
 # Usage: ./sync_downloads [DESTINATION_DIR]
-LOCAL_DIR="${1:-/Volumes/Backup Plus/Movies}"
+LOCAL_DIR="${1:-./downloads}"
 
 if [ -z "$IP" ] || [ -z "$KEY_FILE" ]; then
     echo "Error: Could not retrieve connection details from Terraform."
