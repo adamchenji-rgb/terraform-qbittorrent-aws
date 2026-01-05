@@ -32,7 +32,20 @@ After deployment, access qBittorrent:
 ./bin/forward_ports
 
 # Open browser to http://localhost:8080
-# Default credentials: admin/adminadmin
+```
+
+### Find qBittorrent credentials
+
+To find the login credentials:
+
+```bash
+# Connect to the EC2 instance
+./bin/connect
+
+# View qBittorrent logs to find the password
+docker container logs -f qbittorrent
+
+# The username is typically 'admin' and the password will be shown in the logs
 ```
 
 ## Configuration
