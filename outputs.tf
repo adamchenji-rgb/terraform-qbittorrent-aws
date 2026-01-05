@@ -8,10 +8,10 @@ output "ec2_instance_ip" {
 
 
 output "connection_string" {
-  value = "ssh -i ${module.ssh-key.key_name}.pem ubuntu@${aws_eip.plain_eip.public_ip}"
+  value = "ssh -i ${module.key_pair.key_pair_name}.pem ubuntu@${aws_eip.plain_eip.public_ip}"
 }
 
 output "private_key_file" {
-  value = "${module.ssh-key.key_name}.pem"
+  value = "${module.key_pair.key_pair_name}.pem"
 }
 

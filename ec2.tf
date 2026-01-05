@@ -17,17 +17,25 @@ data "aws_ami" "ubuntu" {
 }
 
 
-module "ssh-key" {
-  source    = "./modules/ssh-key"
-  namespace = var.namespace
+
+module "key_pair" {
+  source = "terraform-aws-modules/key-pair/aws"
+
+  key_name           = "torrent-key"
+  create_private_key = true
 }
 
+resource "local_sensitive_file" "private_key" {
+  content         = module.key_pair.private_key_pem
+  filename        = "${module.key_pair.key_pair_name}.pem"
+  file_permission = "0400"
+}
 
 resource "aws_instance" "plain" {
   ami                         = data.aws_ami.ubuntu.id
   associate_public_ip_address = true
   instance_type               = var.instance_type
-  key_name                    = module.ssh-key.key_name
+  key_name                    = module.key_pair.key_pair_name
 
   vpc_security_group_ids = [
     aws_security_group.plain.id,
@@ -41,7 +49,7 @@ resource "aws_instance" "plain" {
 
 
   tags = {
-    Name = var.namespace
+    Name = "torrent-instance"
   }
 }
 
@@ -50,7 +58,7 @@ resource "aws_eip" "plain_eip" {
 }
 
 resource "aws_security_group" "plain" {
-  name        = var.namespace
+  name = "torrent-security-group"
   lifecycle {
     create_before_destroy = true
   }
@@ -72,14 +80,14 @@ resource "aws_security_group" "plain" {
 resource "null_resource" "provision" {
   provisioner "remote-exec" {
     connection {
-      host = aws_eip.plain_eip.public_ip
-      user = "ubuntu"
-      private_key = file("${module.ssh-key.key_name}.pem")
+      host        = aws_eip.plain_eip.public_ip
+      user        = "ubuntu"
+      private_key = file("${module.key_pair.key_pair_name}.pem")
     }
     inline = ["echo 'connected!'"]
   }
   provisioner "local-exec" {
-    command = "ansible-playbook --private-key ${module.ssh-key.key_name}.pem -i '${aws_eip.plain_eip.public_ip},' ./master.yaml"
+    command = "ansible-playbook --private-key ${module.key_pair.key_pair_name}.pem -i '${aws_eip.plain_eip.public_ip},' ./master.yaml"
   }
 }
 # yt-dlp --convert-thumbnails "jpg" --format "bv[ext=mp4]+ba[ext=m4a]" --write-auto-subs --sub-langs "zh-Hans,en" --write-thumbnail --embed-metadata --merge-output-format "mp4" --convert-subs srt --output "%(title)s.mp4" https://www.youtube.com/watch?v=gWFlpCBMyIk&t=990s&ab_channel=TylerOliveira
